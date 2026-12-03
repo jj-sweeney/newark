@@ -24,11 +24,14 @@ need meta somehow
 meta<-read_csv("metadata/meta01222025.csv")
 nwrk<-read_tsv("bamlists/nwrk.names", col_names = c("GVL_Code"))
 nm<-nwrk %>% left_join(meta) %>% mutate(Region=`Tributary/Collection Location`)
+nm_west <- nm %>% filter(Region %in% c("Cold Creek Reservoir", "NV9","NV7","NV2","NN3_North","NV6","NF6","NV5","NN3_Mid","NV1","NV16","NN4"))
+nm_17_19 <- nm %>% filter(Region %in% c("NV17", "NV18","NV19"))
 
 #set up factor for 'Region' to control plotting order
 #This is just a way to do it, it can be altered to be sensible, for use across plots. For instance, the order of "west" pops should be the same here as in their figure.
 nm$Region<-factor(nm$Region, levels=c("Cold Creek Reservoir", "NV9","NV7","NV2","NN3_North","NV6","NF6","NV5","NN3_Mid","NV1","NV16","NN4","NV12","NV17", "NV18","NV19"))          
-
+nm_west <- nm %>% filter(Region %in% c("Cold Creek Reservoir", "NV9","NV7","NV2","NN3_North","NV6","NF6","NV5","NN3_Mid","NV1","NV16","NN4"))
+nm_17_19 <- nm %>% filter(Region %in% c("NV17", "NV18","NV19"))
 ```
 
 
@@ -192,3 +195,29 @@ ggsave("outputs/107/newarkensis-ks.pdf", width = 11, height=6)
 ggsave("outputs/107/newarkensis-ks.jpeg", width = 11, height=6)
 
 ```
+--------------------------------------------------------------------------------
+now western pop
+```{r}
+PlotAdmixture("outputs/106/pruned_nwrk_west.2.Q", nm_west)
+```
+```{r}
+PlotAdmixture("outputs/106/pruned_nwrk_west.3.Q", nm_west)
+```
+--------------------------------------------------------------------------------
+Now 17 - 19
+```{r}
+PlotAdmixture("outputs/106/pruned-nwrk_17_19.2.Q", nm_17_19)
+```
+```{r}
+PlotAdmixture("outputs/106/pruned-nwrk_17_19.3.Q", nm_17_19)
+```
+
+
+
+
+
+
+
+
+
+
