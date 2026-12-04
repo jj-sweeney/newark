@@ -1,0 +1,98 @@
+---
+title: "108-DAPC"
+author: "joe sweeney"
+date: "2026-12-04"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(tidyverse)
+library(adegenet)
+library(vcfR)
+```
+
+```{r}
+meta<-read_csv("metadata/meta01222025.csv")
+nwrk<-read_tsv("bamlists/nwrk.names", col_names = c("GVL_Code"))
+nm<-nwrk %>% left_join(meta) %>% mutate(Region=`Tributary/Collection Location`)
+NV17_19 <- c("NV17", "NV18", "NV19")
+western_pops <- c("Cold Creek Reservoir", "NV9","NV7","NV2","NN3_North","NV6","NF6","NV5","NN3_Mid","NV1","NV16","NN4")
+nm <- nm %>% mutate(Lineage = case_when(Species == "isolatus" ~ "isolatus",
+                                              Species == "thalassinus" ~ "thalassinus",
+                                              Species == "bicolor" ~ "bicolor",
+                                              Region %in% western_pops ~ "West", 
+                                              Region %in% NV17_19 ~ "NV17-19",
+                                              Region == "NV12" ~ "NV12"
+                                             ))
+nm_west <- nm %>% filter(Region %in% western_pops)
+nm_17_19 <- nm %>% filter(Region %in% NV17_19)
+```
+
+```{r}
+nvcf <- read.vcfR("outputs/101.2/pruned-nwrk.vcf")
+ngl <- vcfR2genlight(nvcf)
+ngrp3 <- find.clusters.genlight(ngl, max.n.clust = 10) # kept 400 PCs (all of them) and 3 clusters for now
+```
+
+```{r, }
+dapc1 <- dapc(ngl, ngrp3$grp) # chose 20 PCs and 2 DA
+```
+```{r}
+scatter(dapc1)
+```
+
+```{r}
+lins <- nm$Lineage[match(indNames(ngl), nm$GVL_Code)]
+table(prior = lins, kmeans = ngrp$grp)
+```
+
+```{r}
+lins <- factor(lins)
+dapc_lin <- dapc(ngl, lins, n.pca = 20, n.da = 2)  
+```
+```{r}
+scatter(dapc_lin,
+        col = c("#66C2A5", "#FC8D62FF", "#8DA0CBFF"),    
+        pch = 19, cex = 1.5,
+        scree.da = TRUE,
+        legend = TRUE,
+        posi.leg = "topright",
+        clabel = 0.8)
+```
+--------------------------------------------------------------------------------
+Now western cluster 
+```{r}
+wvcf <- read.vcfR("outputs/101.2/pruned_nwrk_west.vcf.gz")
+wgl <- vcfR2genlight(wvcf)
+wgrp2 <- find.clusters.genlight(wgl, max.n.clust = 20) 
+```
+```{r}
+dapc2 <- dapc(wgl, wgrp2$grp) # chose 20 PCs and 1 DA
+```
+```{r, }
+scatter(dapc2)
+```
+
+
+
+
+```{r}
+wgrp3 <- find.clusters.genlight(wgl, max.n.clust = 20) 
+```
+```{r}
+dapc3 <- dapc(wgl, wgrp3$grp) # chose 20 PCs and 2 DA
+```
+```{r}
+scatter(dapc3)
+```
+
+
+
+
+
+
+
