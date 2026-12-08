@@ -68,29 +68,54 @@ Now western cluster
 ```{r}
 wvcf <- read.vcfR("outputs/101.2/pruned_nwrk_west.vcf.gz")
 wgl <- vcfR2genlight(wvcf)
+```
+
+```{r}
 wgrp2 <- find.clusters.genlight(wgl, max.n.clust = 20) 
 ```
 ```{r}
 dapc2 <- dapc(wgl, wgrp2$grp) # chose 20 PCs and 1 DA
 ```
-```{r, }
+```{r}
 scatter(dapc2)
 ```
-
-
-
 
 ```{r}
 wgrp3 <- find.clusters.genlight(wgl, max.n.clust = 20) 
 ```
-```{r}
+```{r, message=FALSE}
 dapc3 <- dapc(wgl, wgrp3$grp) # chose 20 PCs and 2 DA
 ```
 ```{r}
 scatter(dapc3)
 ```
 
+--------------------------------------------------------------------------------
+Now 17-19 cluster 
+```{r}
+evcf <- read.vcfR("outputs/101.2/pruned-nwrk_17_19.vcf.gz")
+egl <- vcfR2genlight(evcf)
+```
 
+```{r}
+egrp2 <- find.clusters.genlight(egl, max.n.clust = 20) 
+```
+```{r}
+dapc4 <- dapc(egl, egrp2$grp) 
+```
+```{r}
+scatter(dapc4)
+```
+
+```{r}
+egrp3 <- find.clusters.genlight(egl, max.n.clust = 20) 
+```
+```{r, message=FALSE}
+dapc5 <- dapc(egl, egrp3$grp) 
+```
+```{r}
+scatter(dapc5)
+```
 
 
 
