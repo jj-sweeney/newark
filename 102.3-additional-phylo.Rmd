@@ -11,6 +11,8 @@ knitr::opts_chunk$set(echo = TRUE, warning=FALSE, message=FALSE)
 
 ```{r}
 library(tidyverse)
+library(ape)
+library(phytools)
 library(ggtree)
 ```
 
@@ -26,9 +28,37 @@ m181 %>% group_by(Species) %>% summarize(Count=n())
 m181 %>% select(Path) %>% write_tsv("bamlists/181.bamlist", col_names = FALSE)
 m181 %>% select(GVL_Code) %>% write_tsv("bamlists/181.names", col_names = FALSE)
 
+# We could possible get some more fish!
+#Fish Lake Valley McNett
+#Eagle Lake
+#Camp Cady
+#Owens River NE Pond
+#Mule Spring
+#Thousand Creek Gorge
+
+# We could possibly drop some more fish
+#Rock Creek
+#Horse Canyon
+#Bitner Ranch
 ```
 
 Test commands to generate MAF filtered file and a pruned file based on random SNP sampling
+
+Drop out:
+Twenty Mile Slough
+Cowhead Slough
+Rock Creek
+Horse Canyon
+Bitner Ranch
+
+```{r}
+m141<-read_csv("metadata/m181.csv") %>% relocate(Species, Vicinity,`Tributary/Collection Location`,GVL_Code) %>%
+  filter(!`Tributary/Collection Location` %in% c("Twenty Mile Slough","Cowhead Slough","Rock Creek","Horse Canyon","Bitner Ranch"))
+
+m141 %>% select(Path) %>% write_tsv("bamlists/141.bamlist", col_names = FALSE)
+m141 %>% select(GVL_Code) %>% write_tsv("bamlists/141.names", col_names = FALSE)
+
+```
 
 ```{sh, eval=FALSE}
 module load bcftools
@@ -121,10 +151,27 @@ bcftools stats -s - snps-pruned-05.vcf.gz | awk '
 bcftools view -S ^missing10-snps05.txt snps-pruned-05.vcf.gz -Oz -o snps-pruned-05-drop.vcf.gz
 
 
+bcftools stats -s - snps-pruned-01.vcf.gz | awk '
+  /^PSC/ {
+    # Column 3: Sample name
+    # Column 4: nRefHom, Column 5: nNonRefHom, Column 6: nHets, Column 14: nMissing
+    called = $4 + $5 + $6
+    missing = $14
+    total = called + missing
+    if (total > 0 && (missing / total) > 0.10) {
+      print $3
+    }
+  }
+' > missing01.txt
+
+bcftools view -S ^missing01.txt snps-pruned-01.vcf.gz -Oz -o snps-pruned-01-drop.vcf.gz
+
 conda activate py2
 ~/github/mccloud-rrt/vcf2phylip.py -i snps-pruned-10.vcf.gz
 ~/github/mccloud-rrt/vcf2phylip.py -i snps-pruned-10-drop.vcf.gz
 ~/github/mccloud-rrt/vcf2phylip.py -i snps-pruned-05-drop.vcf.gz
+~/github/mccloud-rrt/vcf2phylip.py -i snps-pruned-01.vcf.gz
+~/github/mccloud-rrt/vcf2phylip.py -i snps-pruned-01-drop.vcf.gz
 
 conda deactivate
 
@@ -137,9 +184,186 @@ iqtree2  -nt AUTO -m MFP+ASC -bb 10000 -s snps-pruned-10-drop.min4.phy.varsites.
 
 iqtree2  -nt AUTO -m MFP+ASC -bb 1000 -s snps-pruned-05-drop.min4.phy --seqtype DNA --redo
 iqtree2  -nt AUTO -m MFP+ASC -bb 10000 -s snps-pruned-05-drop.min4.phy.varsites.phy --seqtype DNA --redo
+
+iqtree2  -nt AUTO -m MFP+ASC -bb 1000 -s snps-pruned-01-drop.min4.phy --seqtype DNA --redo
+iqtree2  -nt AUTO -m MFP+ASC -bb 10000 -s snps-pruned-01-drop.min4.phy.varsites.phy --seqtype DNA --redo
 ```
 
 
+Seemed to work pretty well, using maf01 next
+
+```{r}
+m181 %>% relocate(GVL_Code)
 ```
 
+
+```{r}
+t<-read.tree("outputs/102/snps-pruned-05-drop.min4.phy.varsites.phy.contree")
+u<-midpoint_root(t)
+v<-as.polytomy(u, feature='node.label', fun=function(x) as.numeric(x) < 75)
+
+t<-ggtree(v)
+
+t$data$Bootstrap<-as.numeric(t$data$label)
+
+d <- t$data
+d <- d[!d$isTip,]
+d$label <- as.numeric(d$label)
+d <- d[d$label >= 90,]
+
+e <- t$data
+e <- e[!e$isTip,]
+e$label <- as.numeric(e$label)
+e <- e[e$label < 90,]
+e <- e[e$label >= 75,]
+
+f <- t$data
+f <- f[!f$isTip,]
+f$label <- as.numeric(f$label)
+f <- f[f$label < 75,]
+f <- f[f$label >= 50,]
+
+t$data<-t$data %>% left_join(meta, by=c("label"="GVL_Code"))
+
+```
+
+
+```{r}
+t +
+  geom_tiplab(align = TRUE, aes(label=paste0(`Tributary/Collection Location`, " ",label)), size=2) +
+  geom_treescale(x=0) +
+  geom_tippoint(aes(fill=Species), pch=21) +
+  xlim(0,.25)
+
+ggsave("outputs/102/ml-phylo.pdf", width=8.5, height=11)
+```
+
+set up svdquartets?
+
+How about dropping someadmixed fish?
+
+Twenty Mile Slough
+gunzip -c snps-pruned-01.vcf.gz | perl -pe 's/\t/\n/g' | grep TMS
+
+```{sh, eval=FALSE}
+bcftools view -S ^missing01-tms.txt snps-pruned-01.vcf.gz -Oz -o snps-pruned-01-drop-tmsc.vcf.gz
+bcftools view -S ^missing05-tmsc.txt snps-pruned-05.vcf.gz -Oz -o snps-pruned-05-drop-tmsc.vcf.gz
+
+conda activate py2
+~/github/mccloud-rrt/vcf2phylip.py -i snps-pruned-01-drop-tmsc.vcf.gz
+~/github/mccloud-rrt/vcf2phylip.py -i snps-pruned-05-drop-tmsc.vcf.gz
+
+conda deactivate
+
+iqtree2  -nt AUTO -m MFP+ASC -bb 1000 -s snps-pruned-01-drop-tmsc.min4.phy --seqtype DNA --redo
+iqtree2  -nt AUTO -m MFP+ASC -bb 10000 -s snps-pruned-01-drop-tmsc.min4.phy.varsites.phy --seqtype DNA --redo
+
+iqtree2  -nt AUTO -m MFP+ASC -bb 1000 -s snps-pruned-05-drop-tmsc.min4.phy --seqtype DNA --redo
+iqtree2  -nt AUTO -m MFP+ASC -bb 10000 -s snps-pruned-05-drop-tmsc.min4.phy.varsites.phy --seqtype DNA --redo
+```
+
+
+```{r}
+t<-read.tree("outputs/102/snps-pruned-05-drop-tmsc.min4.phy.varsites.phy.contree")
+u<-midpoint_root(t)
+v<-as.polytomy(u, feature='node.label', fun=function(x) as.numeric(x) < 75)
+
+t<-ggtree(v)
+
+t$data$Bootstrap<-as.numeric(t$data$label)
+
+d <- t$data
+d <- d[!d$isTip,]
+d$label <- as.numeric(d$label)
+d <- d[d$label >= 90,]
+
+e <- t$data
+e <- e[!e$isTip,]
+e$label <- as.numeric(e$label)
+e <- e[e$label < 90,]
+e <- e[e$label >= 75,]
+
+f <- t$data
+f <- f[!f$isTip,]
+f$label <- as.numeric(f$label)
+f <- f[f$label < 75,]
+f <- f[f$label >= 50,]
+
+t$data<-t$data %>% left_join(meta, by=c("label"="GVL_Code"))
+
+```
+
+
+```{r}
+t +
+  geom_tiplab(align = TRUE, aes(label=paste0(`Tributary/Collection Location`, " ",label)), size=2) +
+  geom_point(data=e,  fill="grey50", cex=2, alpha=1, pch=23) +
+  geom_point(data=d,  fill="black", cex=2, alpha=1, pch=23) +
+    geom_treescale(x=0) +
+  geom_tippoint(aes(fill=Species), pch=21) +
+  xlim(0,.25)
+
+ggsave("outputs/102/ml-phylo-filtered.pdf", width=8.5, height=11)
+```
+
+Let's check missing data levels:
+```{sh, eval=FALSE}
+bcftools stats -s - snps-pruned-05-drop-tmsc.vcf.gz | awk '
+  /^PSC/ {
+    # Column 3: Sample name
+    # Column 4: nRefHom, Column 5: nNonRefHom, Column 6: nHets, Column 14: nMissing
+    called = $4 + $5 + $6
+    missing = $14
+    total = called + missing
+    if (total > 0 && (missing / total) > 0.05) {
+      print $3
+    }
+  }
+'
+```
+
+OHC11_04
+OHC11_15
+KNY05_02
+OHC11_11
+RCK11_19
+RCK11_18
+NVIV10
+NVIV19
+CCRN02
+CCRN18
+CCRN19
+CCRN12
+NN3_N_05
+NV1_08
+NV1_16
+NV5_18
+
+Have nexus:
+(base) ➜  102 git:(phylo) ✗ paup4a168_osx snps-pruned-05-drop-tmsc.min4.phy.varsites.nex 
+
+need control block
+
+```{r}
+t$data  %>% filter(isTip=="TRUE") %>% group_by(`Tributary/Collection Location`) %>% mutate(SVDQ=paste0(label)) %>% select(SVDQ) %>%  summarize(Inds=paste0(SVDQ, collapse="\t"))  %>% write_tsv("outputs/102/block.tsv")
+
+
+```
+
+Didn't finish making the block, but its pretty close.
+
+```{r}
+s<-read.nexus("outputs/102/svdq-05.tre")
+s<-consensus(s, p=0.5) # p can't be less than .5
+
+s<-root(s, c("Andys_Place","Big_Sage_Reservoir","Bitner_Ranch","Honey_Creek","Horse_Canyon",
+             "Kueny_Canyon","Rock_Creek"))
+
+ggtree(s) + 
+  geom_tiplab() +
+  geom_nodelab() +
+  xlim(0,10)
+
+ggsave("outputs/102/basic-svdquartets.jpeg")
+```
 
